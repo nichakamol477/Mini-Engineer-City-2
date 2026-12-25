@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Mini Engineer City</title>
+<meta name="claude:search" content="เกม 3D สวมบทบาทวิศวกร 4 อาชีพ รับงานจากลูกค้า เล่นมินิเกม อัปอุปกรณ์ และเก็บเงินให้ถึงเป้า ควบคุมด้วย WASD และ Spacebar">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#cfe6f5;--card:#fff;--ink:#1d2b3a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101c2c;--card:#1c2b40;--ink:#eef4fb;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101c2c;--card:#1c2b40;--ink:#eef4fb;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Mitr,sans-serif}
+#wrap{position:relative;height:100%;overflow:hidden}
+canvas{display:block}
+#hud{position:absolute;top:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px}
+#hud span:empty{display:none}
+#hud span,.panel{background:var(--card);border:3px solid var(--ink);border-radius:10px}
+#hud span{padding:3px 10px}
+#ui{position:absolute;inset:0;display:flex;overflow:auto;padding:52px 10px 10px;pointer-events:none}
+.panel{pointer-events:auto;margin:auto;padding:16px;width:100%;max-width:440px;text-align:center}
+button{font:inherit;background:#ffb703;color:#1d2b3a;border:2px solid #1d2b3a;border-radius:8px;padding:8px 14px;margin:4px;cursor:pointer}
+button:disabled{opacity:.35}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid button{margin:0;padding:16px 4px;border-bottom-width:8px}
+#bar{position:relative;height:30px;background:#9aa8b8;margin:10px 0}
+#bar i,#bar b{position:absolute;top:0;bottom:0}
+#bar i{background:#2ecc71}#bar b{width:5px;background:#d00}
+.code{position:relative;text-align:left;font:18px monospace}
+.code div,.code input{font:inherit;width:100%;box-sizing:border-box;padding:10px;border:2px solid var(--ink)}
+.code div{position:absolute;top:0;opacity:.35;white-space:pre}
+.code input{position:relative;background:transparent;color:var(--ink)}
+
+/* ---------- การแสดงผลบนโทรศัพท์ ---------- */
+#touchControls{display:none}
+@media (pointer:coarse), (max-width:800px){
+  html,body{width:100%;height:100%;min-height:100%;overscroll-behavior:none}
+  #wrap{height:100dvh;min-height:100dvh}
+  #ui{padding:58px 10px 155px;box-sizing:border-box}
+  .panel{width:min(100%,440px);max-height:calc(100dvh - 225px);overflow:auto;padding:13px;box-sizing:border-box}
+  #hud{top:calc(7px + env(safe-area-inset-top,0px));left:6px;right:6px;gap:4px}
+  #hud span{font-size:12px;padding:3px 7px;border-width:2px}
+  button{min-height:42px;touch-action:manipulation}
+  .grid button{min-height:76px}
+  #touchControls{
+    display:flex;position:absolute;z-index:5;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));
+    align-items:flex-end;justify-content:space-between;padding:0 16px;pointer-events:none;
+    box-sizing:border-box;
+  }
+  #touchPad{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,54px);gap:3px;pointer-events:auto}
+  .touchKey,#touchAction{
+    margin:0;padding:0;border:2px solid #1d2b3a;border-radius:14px;
+    background:rgba(255,183,3,.92);color:#1d2b3a;font-weight:600;
+    font-size:23px;min-width:54px;min-height:54px;
+    box-shadow:0 3px 0 rgba(0,0,0,.22);touch-action:none;
+    -webkit-user-select:none;user-select:none;
+  }
+  .touchKey.up{grid-column:2;grid-row:1}
+  .touchKey.left{grid-column:1;grid-row:2}
+  .touchKey.down{grid-column:2;grid-row:2}
+  .touchKey.right{grid-column:3;grid-row:2}
+  #touchAction{pointer-events:auto;min-width:82px;min-height:82px;border-radius:50%;font-size:15px;padding:8px}
+  #touchAction:active,.touchKey:active{filter:brightness(.9);transform:translateY(2px)}
+}
+@media (max-width:380px){
+  #touchPad{grid-template-columns:repeat(3,47px);grid-template-rows:repeat(2,47px)}
+  .touchKey{min-width:47px;min-height:47px}
+  #touchAction{min-width:72px;min-height:72px}
+  #hud span{font-size:11px;padding:2px 5px}
+}
+</style>
+</head>
+<body>
+<div id="wrap">
+<div id="hud"><span id="money"></span><span id="hp"></span><span id="hint"></span></div>
+<div id="ui"></div>
+<div id="touchControls" aria-label="ปุ่มควบคุมสำหรับโทรศัพท์">
+  <div id="touchPad">
+    <button type="button" class="touchKey up" data-key="KeyW" aria-label="เดินขึ้น">▲</button>
+    <button type="button" class="touchKey left" data-key="KeyA" aria-label="เดินซ้าย">◀</button>
+    <button type="button" class="touchKey down" data-key="KeyS" aria-label="เดินลง">▼</button>
+    <button type="button" class="touchKey right" data-key="KeyD" aria-label="เดินขวา">▶</button>
+  </div>
+  <button type="button" id="touchAction">กระโดด</button>
+</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s), GOAL=100000;
+const car=[[3,.7,1.6,0,.8,0,0xe63946],[1.6,.7,1.5,-.2,1.5,0,0xbfe3ff],...[-1,1].flatMap(x=>[-.85,.85].map(z=>[.7,.7,.25,x,.35,z,0x222222]))];
+const wall=[0,1,2].flatMap(r=>[0,1,2,3].map(c=>[.9,.4,.5,c-1.5,.2+r*.45,0,0xc4553d]));
+// ขั้นตอนงาน: [ชื่อ, มินิเกม t=จังหวะ o=เรียงเลข c=โค้ด, กล่อง 3D, โค้ด]
+const JOBS=[
+{n:'วิศวกรโยธา',i:'🧱',c:0xf6c026,w:'สร้างบ้านและซ่อมถนนหน้าบ้าน',s:[
+ ['วางอิฐ','t',wall],
+ ['ซ่อมถนน','o',[[4,.2,2,0,.1,0,0x444b55],[1,.05,.15,-1,.23,0,0xffffff],[1,.05,.15,1,.23,0,0xffffff]]],
+ ['สร้างบ้าน','t',[[3,2,2.5,0,1,0,0xf1e3c6],[3.4,.6,2.9,0,2.3,0,0xc4553d],[2,.6,2,0,2.9,0,0xc4553d],[.7,1.2,.1,0,.6,1.3,0x6b4226]]]]},
+{n:'วิศวกรไฟฟ้า',i:'⚡',c:0x2f80ed,w:'ไฟดับทั้งเมือง ช่วยทำให้สว่างที',s:[
+ ['สับเบรกเกอร์','o',[[2,2,.6,0,1.2,0,0x8a99a8],...[-.5,0,.5].map(x=>[.3,.8,.2,x,1.2,.4,0x2ecc71])]],
+ ['ซ่อมตู้ไฟ','t',[[1.6,2.2,1,0,1.1,0,0x2f80ed],[.5,.5,.1,0,1.5,.55,0xffd400]]],
+ ['จ่ายไฟให้ทั้งเมือง','o',[[.3,4,.3,0,2,0,0x555566],[1.4,.5,.6,0,4.1,0,0xffe066]]]]},
+{n:'วิศวกรคอมพิวเตอร์',i:'💻',c:0x27ae60,w:'ระบบเมืองล่ม ช่วยเขียนโค้ดแก้ที',s:[
+ ['รีบูตเซิร์ฟเวอร์','c',[[1.2,2.4,1,-.7,1.2,0,0x223344],[1.2,2.4,1,.7,1.2,0,0x223344],[2,.15,.1,0,1.8,.55,0x2ecc71]],'server.reboot();'],
+ ['แก้บั๊กไวไฟ','c',[[1,1,.8,0,.5,0,0x8d6e63],[1.8,.4,1,0,1.2,0,0xeeeeee],[.1,1,.1,-.6,1.8,0,0x223344],[.1,1,.1,.6,1.8,0,0x223344]],'wifi.channel = 6;'],
+ ['คุมไฟจราจร','c',[[.25,2.5,.25,0,1.25,0,0x333333],[.7,1.8,.6,0,3.2,0,0x223344],[.4,.4,.1,0,2.7,.35,0x2ecc71]],'light.set("green");']]},
+{n:'วิศวกรยานยนต์',i:'🔧',c:0xe63946,w:'รถเข้าอู่ ช่วยดูแลให้พร้อมวิ่ง',s:[
+ ['เติมลม','t',[[.6,1.2,.6,-.8,.6,0,0xe63946],[.9,.9,.4,.5,.45,0,0x222222]]],
+ ['เปลี่ยนล้อ','o',car],
+ ['เช็กเครื่องยนต์','t',[[1.8,.9,1.2,0,.7,0,0x7f8c8d],[.3,.5,.3,-.5,1.4,0,0xe63946],[.3,.5,.3,.5,1.4,0,0xe63946]]],
+ ['ชาร์จรถ EV','o',[...car,[.5,1.8,.5,2.2,.9,0,0x2ecc71]]]]}];
+const SHOP={helmet:['⛑️ หมวกนิรภัย (เจ็บลดครึ่ง)',8000],tools:['🛠️ เครื่องมือโปร (มินิเกมง่ายขึ้น)',12000],shoes:['👟 รองเท้าเร็ว',5000],heal:['🩹 ปฐมพยาบาล +40 HP',1500]};
+const NAMES=['คุณสมหญิง','ลุงชัย','ป้านก','น้องมิ้น','ผอ.วิชัย','เจ๊แมว'];
+
+/* ---------- ฉาก 3D ---------- */
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(55,1,.1,200), R=new THREE.WebGLRenderer({antialias:true});
+$('#wrap').prepend(R.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x667788,.8));
+const sun=new THREE.DirectionalLight(0xffffff,.45);sun.position.set(5,10,7);scene.add(sun);
+const geo=new THREE.BoxGeometry(1,1,1);
+function box([w,h,d,x,y,z,c],parent=scene,mat){
+ const m=new THREE.Mesh(geo,mat||new THREE.MeshLambertMaterial({color:c}));
+ m.scale.set(w,h,d);m.position.set(x,y,z);parent.add(m);return m;
+}
+box([34,1,34,0,-.5,0,0x7cb66a]);box([34,.04,3,0,.01,1,0x565d66]);
+const winMat=new THREE.MeshBasicMaterial();
+[5,7,4,6,3,7,5].forEach((h,i)=>{const x=i*5-15;
+ box([4,h,3,x,h/2,-15.5,[0x9db4c8,0xe0b8a0,0xb7c9a8][i%3]]);
+ for(let y=1;y<h-.4;y+=1.2)for(const d of[-1,1])box([.8,.6,.1,x+d,y,-13.95],scene,winMat);
+});
+function person(color){const g=new THREE.Group(),suit=box([.8,.9,.5,0,.95,0,color],g).material;
+ box([.6,.6,.6,0,1.7,0,0xf2c09a],g);box([.75,.25,.75,0,2.1,0],g,suit);
+ for(const x of[-.2,.2])box([.25,.5,.3,x,.25,0,0x222222],g);
+ scene.add(g);return{g,suit}}
+const me=person(0xffffff), P=me.g;
+person(0x9b59b6).g.position.set(-4,0,3);
+const mk=new THREE.Mesh(new THREE.OctahedronGeometry(.5),new THREE.MeshBasicMaterial({color:0xff5a00}));scene.add(mk);
+const POS=[[-9,-6],[-3,-7],[4,-7],[10,-5]];
+let stations=[];
+const ghost=(g,on)=>g.children.forEach(m=>{m.material.transparent=on;m.material.opacity=on?.3:1;m.material.needsUpdate=true});
+function lights(on){winMat.color.set(on?0xffe066:0x243040);scene.background=new THREE.Color(on?0x9fd3f5:0x1b2540)}
+
+/* ---------- สถานะและหน้าจอ ---------- */
+let S={mode:'start',money:1500,hp:100,gear:{}}, G=null, vy=0, wantJump=false;
+const show=h=>$('#ui').innerHTML=h?`<div class="panel">${h}</div>`:'';
+const btn=(a,label,v='',off='')=>`<button data-a="${a}" data-v="${v}" ${off}>${label}</button>`;
+function title(){S.mode='start';show(`<h1>🏙️ Mini Engineer City</h1><p>รับงาน ทำภารกิจ เก็บเงินให้ถึง ${GOAL.toLocaleString()}</p><p>WASD เดิน, Space กระโดด, E ทำงาน<br>พลาด 3 ครั้งในงานเดียว = งานพัง</p>${btn('newGame','เริ่มเกม')}`)}
+function select(){S.mode='select';show(`<h2>เลือกอาชีพ</h2><div class="grid">${JOBS.map((j,i)=>btn('pick',`<div style="font-size:34px">${j.i}</div>${j.n}`,i)).join('')}</div>`)}
+function offer(){S.mode='offer';
+ let who;do who=NAMES[Math.random()*NAMES.length|0];while(who===S.who);
+ S.who=who;S.pay=30000+Math.floor(Math.random()*51)*100;card();}
+function card(){S.mode='offer';show(`<h2>${S.job.i} ${S.who} สั่งงาน</h2><p>“${S.job.w}”</p><p>${S.job.s.map(s=>s[0]).join(', ')}<br><b>ค่าจ้าง ${S.pay.toLocaleString()}</b></p>${btn('accept','รับงาน')}${btn('offer','ปฏิเสธ')}<hr>${btn('shop','ร้านอุปกรณ์')}${btn('select','เปลี่ยนอาชีพ')}`)}
+function shop(){S.mode='shop';show(`<h2>ร้านอุปกรณ์</h2>${Object.entries(SHOP).map(([k,[n,p]])=>btn('buy',S.gear[k]?n+' ✔':`${n} ${p.toLocaleString()}`,k,S.money<p||S.gear[k]||(k==='heal'&&S.hp>=100)?'disabled':'')).join('<br>')}<br>${btn('card','กลับ')}`)}
+function end(win,why){S.mode='end';G=null;show(`<h1>${win?'🏆 ชนะแล้ว!':'💀 Dead'}</h1><p>${why}</p>${btn('newGame','เริ่มใหม่')}`)}
+const ACT={
+ newGame(){S={money:1500,hp:100,gear:{}};stations.forEach(g=>scene.remove(g));stations=[];select()},
+ pick(v){S.job=JOBS[v];me.suit.color.set(S.job.c);
+  stations.forEach(g=>scene.remove(g));
+  stations=S.job.s.map((s,i)=>{const g=new THREE.Group();g.position.set(POS[i][0],0,POS[i][1]);s[2].forEach(b=>box(b,g));scene.add(g);return g});
+  reset();offer()},
+ accept(){reset();S.step=S.strikes=0;P.position.set(0,0,4);S.mode='walk';show('')},
+ offer,shop,select,card,
+ buy(k){S.money-=SHOP[k][1];if(k==='heal')S.hp=Math.min(100,S.hp+40);else S.gear[k]=true;shop()},
+ num(v){if(+v!==G.next)return fail();$(`[data-a=num][data-v="${v}"]`).disabled=true;if(++G.next>G.n)done()},
+ hit(){press()}
+};
+function reset(){stations.forEach(g=>ghost(g,true));lights(S.job!==JOBS[1])}
+
+/* ---------- มินิเกม ---------- */
+function start(){const [name,t,,code]=S.job.s[S.step];S.mode='game';let h=`<h2>${name}</h2>`;
+ if(t==='t'){G={t,p:0,d:1,hits:0,w:S.gear.tools?.32:.2,z:Math.random()*.6};
+  h+=`<p>กด Space ตอนขีดแดงอยู่ในช่องเขียว 3 ครั้ง</p><div id="bar"><i></i><b></b></div>${btn('hit','กด!')}`}
+ if(t==='o'){G={t,next:1,n:S.gear.tools?4:6};
+  h+=`<p>กดเลขเรียงจากน้อยไปมาก</p>${Array.from({length:G.n},(_,i)=>i+1).sort(()=>Math.random()-.5).map(i=>btn('num',i,i)).join('')}`}
+ if(t==='c'){G={t,code};
+  h+=`<p>พิมพ์ตามตัวจาง (แป้นอังกฤษ) พิมพ์ครบจะผ่านเอง ถ้าผิดแล้วกด Enter จะเสีย HP</p><div class="code"><div>${code}</div><input id="in" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`}
+ show(h);
+ if(t==='c'){$('#in').focus();$('#in').oninput=e=>{if(e.target.value===G.code)done()}}
+}
+function press(){if(G.p>=G.z&&G.p<=G.z+G.w){G.z=Math.random()*.6;if(++G.hits===3)done()}else fail()}
+function fail(){S.hp=Math.max(0,S.hp-(S.gear.helmet?10:20));S.strikes++;
+ $('#wrap').animate([{filter:'sepia(1) hue-rotate(-50deg) saturate(5)'},{filter:'none'}],400);
+ if(!S.hp)end(false,'ประสบอุบัติเหตุตอนทำงาน บาดเจ็บสาหัส');
+ else if(S.strikes>=3)end(false,'ทำงานผิดพลาด 3 ครั้ง งานพัง')}
+function done(){G=null;ghost(stations[S.step],false);
+ if(S.job===JOBS[1]&&S.step===2)lights(true);
+ show('');S.mode='walk';
+ if(++S.step<S.job.s.length)return;
+ S.money+=S.pay;
+ if(S.money>=GOAL)return end(true,`เก็บเงินได้ ${S.money.toLocaleString()}`);
+ S.mode='pause';show(`<h2>งานเสร็จ!</h2><p>ได้รับ ${S.pay.toLocaleString()}</p>${btn('offer','ลูกค้าคนต่อไป')}`)}
+
+/* ---------- input ---------- */
+const keys=new Set();
+const near=()=>{const s=stations[S.step];return s&&Math.hypot(P.position.x-s.position.x,P.position.z-s.position.z)<3};
+addEventListener('keydown',e=>{
+ if(e.target.id==='in'){if(e.key==='Enter'&&G&&e.target.value!==G.code)fail();return}
+ if(e.code==='Space')e.preventDefault();
+ keys.add(e.code);if(e.repeat)return;
+ if(e.code==='Space'){if(S.mode==='walk')wantJump=true;else if(G&&G.t==='t')press()}
+ if(e.code==='KeyE'&&S.mode==='walk'&&near())start();
+});
+addEventListener('keyup',e=>keys.delete(e.code));
+addEventListener('blur',()=>keys.clear());
+
+// ปุ่มเดินบนหน้าจอ: กดค้างเพื่อเดิน และปล่อยเพื่อหยุด
+document.querySelectorAll('.touchKey').forEach(b=>{
+  const release=()=>keys.delete(b.dataset.key);
+  b.addEventListener('pointerdown',e=>{
+    e.preventDefault();
+    keys.add(b.dataset.key);
+    try{b.setPointerCapture(e.pointerId)}catch(_){}
+  });
+  b.addEventListener('pointerup',e=>{e.preventDefault();release()});
+  b.addEventListener('pointercancel',release);
+  b.addEventListener('lostpointercapture',release);
+});
+const touchAction=$('#touchAction');
+touchAction.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  if(S.mode==='walk'){
+    if(near())start();
+    else wantJump=true;
+  }else if(G&&G.t==='t'){
+    press();
+  }
+});
+$('#ui').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){b.blur();ACT[b.dataset.a](b.dataset.v)}});
+
+/* ---------- update ---------- */
+function update(dt){
+ mk.rotation.y+=2*dt;
+ if(G&&G.t==='t'){G.p+=G.d*(S.gear.tools?.6:.9)*dt;if(G.p>1){G.p=1;G.d=-1}if(G.p<0){G.p=0;G.d=1}}
+ if(S.mode!=='walk'){wantJump=false;return}
+ const k=c=>keys.has(c)?1:0, x=k('KeyD')-k('KeyA'), z=k('KeyS')-k('KeyW');
+ if(x||z){const v=(S.gear.shoes?9:6)*dt/Math.hypot(x,z);
+  P.position.x=Math.max(-14,Math.min(14,P.position.x+x*v));
+  P.position.z=Math.max(-12,Math.min(14,P.position.z+z*v));
+  P.rotation.y=Math.atan2(x,z)}
+ if(wantJump&&P.position.y===0)vy=7;
+ wantJump=false;vy-=18*dt;P.position.y+=vy*dt;
+ if(P.position.y<=0){P.position.y=0;vy=0}
+}
+/* ---------- render ---------- */
+function render(){
+ const s=stations[S.step];mk.visible=S.mode==='walk'&&!!s;
+ if(mk.visible)mk.position.set(s.position.x,5.4,s.position.z);
+ $('#money').textContent=`💰 ${S.money.toLocaleString()} / ${GOAL.toLocaleString()}`;
+ $('#hp').textContent=`❤️ HP ${S.hp}`;
+ $('#hint').textContent=mk.visible?(near()?'กด E เพื่อ':'เดินไปที่เพชรส้ม: ')+S.job.s[S.step][0]:'';
+ if(G&&G.t==='t'){const i=$('#bar i');i.style.left=G.z*100+'%';i.style.width=G.w*100+'%';$('#bar b').style.left=`calc(${G.p*100}% - 3px)`}
+ const far=cam.aspect<1?1.6:1;
+ cam.position.set(P.position.x*.8,9*far,P.position.z+11*far);
+ cam.lookAt(P.position.x*.8,1,P.position.z-3);
+ R.render(scene,cam);
+}
+function resize(){const w=$('#wrap').clientWidth,h=$('#wrap').clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();lights(true);title();
+let last=performance.now();
+requestAnimationFrame(function loop(now){const dt=Math.min((now-last)/1000,.05);last=now;update(dt);render();requestAnimationFrame(loop)});
+</script>
+</body>
+</html>
